@@ -1,0 +1,46 @@
+name: Welcome and Triage New Issues
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add needs-analysis label and welcome comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const labels = (issue.labels || []).map(l => l.name.toLowerCase());
+
+            if (!labels.includes('needs-analysis')) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: ['needs-analysis']
+              });
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              body: '👋 Chào mừng bạn đã tạo yêu cầu mới! Vui lòng điền đầy đủ **FEAT ID** và **Acceptance Criteria** để BA có thể nhanh chóng phân tích và đưa vào sprint.'
+            });
+
+      - name: Add issue to GitHub Project "TMS Board"
+        if: env.PROJECT_NUMBER != ''
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_PAT }}
+          PROJECT_NUMBER: ${{ vars.TMS_PROJECT_NUMBER }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+        run: |
+          gh project item-add "$PROJECT_NUMBER" \
+            --owner "${{ github.repository_owner }}" \
+            --url "$ISSUE_URL"

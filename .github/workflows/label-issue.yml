@@ -1,0 +1,32 @@
+name: Auto-label New Issues (Non-Bug)
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add needs-analysis label if not a bug
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const labels = (issue.labels || []).map(l => l.name.toLowerCase());
+            const isBug = labels.includes('bug') || issue.title.toLowerCase().startsWith('[bug]');
+
+            if (!isBug && !labels.includes('needs-analysis')) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: ['needs-analysis']
+              });
+              core.info(`Added 'needs-analysis' to issue #${issue.number}`);
+            } else {
+              core.info(`Skipped issue #${issue.number} (bug or already labeled)`);
+            }
