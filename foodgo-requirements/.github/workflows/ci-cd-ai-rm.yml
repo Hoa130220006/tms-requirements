@@ -1,0 +1,98 @@
+name: CI/CD + AI Pipeline for Requirements Management
+
+on:
+  push:
+    branches: [main, develop]
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  # Phần 1: CI/CD kiểm thử & tự động cập nhật trạng thái / tạo bug issue
+  ci-test-and-sync-rm:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Extract referenced issue number from commit message
+        id: extract
+        run: |
+          MSG="${{ github.event.head_commit.message }}"
+          ISSUE_NUM=$(echo "$MSG" | grep -oP '#\K\d+' | head -n 1 || true)
+          echo "issue_num=$ISSUE_NUM" >> $GITHUB_OUTPUT
+          echo "author=${{ github.event.head_commit.author.username }}" >> $GITHUB_OUTPUT
+
+      - name: Run automated test suite
+        id: test
+        continue-on-error: true
+        run: |
+          python -m unittest discover -s tests -p "test_*.py"
+
+      - name: On Test Pass -> Comment Build Passed & Update Status
+        if: steps.test.outcome == 'success' && steps.extract.outputs.issue_num != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: ${{ steps.extract.outputs.issue_num }}
+        run: |
+          gh issue comment "$ISSUE_NUM" --body "✅ **Build passed** trên commit \`${{ github.sha }}\`. Sẵn sàng chuyển sang **In Review**."
+          gh issue edit "$ISSUE_NUM" --remove-label "in-progress" --add-label "ready-for-review" || true
+
+      - name: On Test Fail -> Auto Create Bug Issue & Assign Committer
+        if: steps.test.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: ${{ steps.extract.outputs.issue_num }}
+          AUTHOR: ${{ steps.extract.outputs.author }}
+        run: |
+          BODY="CI test thất bại tại commit \`${{ github.sha }}\`.
+          - Issue liên quan: #${ISSUE_NUM:-N/A}
+          - Run URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ -n "$AUTHOR" ]; then
+            gh issue create --title "[BUG] CI Test Failed on ${{ github.sha }}" --body "$BODY" --label "bug,P1-High" --assignee "$AUTHOR"
+          else
+            gh issue create --title "[BUG] CI Test Failed on ${{ github.sha }}" --body "$BODY" --label "bug,P1-High"
+          fi
+
+  # Phần 2: AI Triage — Tự động phân loại, gợi ý priority & assignee khi có issue mới
+  ai-triage-issue:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run AI Issue Classifier (LLM API or Local Fallback)
+        id: ai
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          python scripts/ai_issue_triage.py --title "$ISSUE_TITLE" --body "$ISSUE_BODY" --output triage_result.json
+          cat triage_result.json
+
+      - name: Apply AI Labels & Post Triage Suggestion Comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+        run: |
+          TYPE=$(jq -r '.type' triage_result.json)
+          PRIORITY=$(jq -r '.priority' triage_result.json)
+          ASSIGNEE=$(jq -r '.suggested_assignee' triage_result.json)
+          REASON=$(jq -r '.reason' triage_result.json)
+
+          gh issue edit "$ISSUE_NUM" --add-label "$TYPE,$PRIORITY" || true
+          gh issue comment "$ISSUE_NUM" --body "🤖 **AI Triage Result:**
+          - **Phân loại (Type):** \`$TYPE\`
+          - **Độ ưu tiên gợi ý (Priority):** \`$PRIORITY\`
+          - **Người phụ trách gợi ý (Assignee):** \`@$ASSIGNEE\`
+          - **Lý do:** $REASON"

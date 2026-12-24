@@ -1,0 +1,17 @@
+[
+  {
+    "id": "ISSUE-101",
+    "title": "[BUG] Lỗi trừ tiền hai lần khi thanh toán ví MoMo lúc mạng chập chờn",
+    "body": "Khách hàng bấm thanh toán ví MoMo nhưng mạng yếu nên bấm lại, hệ thống không kiểm tra idempotency gây trừ tiền 2 lần và crash màn hình xác nhận."
+  },
+  {
+    "id": "ISSUE-102",
+    "title": "[UC] UC-TRACK-01: Khách hàng theo dõi vị trí tài xế trên bản đồ GPS thời gian thực",
+    "body": "Là một khách hàng, tôi muốn xem vị trí tài xế giao hàng di chuyển trên bản đồ GPS theo thời gian thực để chủ động ra nhận món. FEAT ID: FEAT-03."
+  },
+  {
+    "id": "ISSUE-103",
+    "title": "[SUPL] SUPL-P-01: Thời gian phản hồi tìm kiếm quán ăn <= 1.5 giây với 3.000 CCU",
+    "body": "Hệ thống phải đảm bảo hiệu năng tìm kiếm món ăn và nhà hàng phản hồi trong <= 1.5 giây với 3.000 người dùng đồng thời vào giờ trưa."
+  }
+]
