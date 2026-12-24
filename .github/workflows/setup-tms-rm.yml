@@ -173,7 +173,7 @@ jobs:
       - name: Verify Traceability (No orphan UC)
         run: |
           echo "=== Kiểm tra Traceability sau khi khởi tạo ==="
-          ORPHANS=$(gh issue list --label "use-case" --state all \
+          ORPHANS=$(gh issue list --repo "${{ github.repository }}" --label "use-case" --state all \
             --json number,title,body \
             --jq '.[] | select((.body // "") | test("FEAT ID:\\s*FEAT-\\d+") | not) | "UC #\(.number): \(.title)"')
           if [ -z "$ORPHANS" ]; then

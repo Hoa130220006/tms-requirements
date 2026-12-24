@@ -16,7 +16,7 @@ jobs:
       - name: Find orphan UC (UC không liên kết FEAT)
         run: |
           echo "=== UC không liên kết FEAT ==="
-          ORPHANS=$(gh issue list --label "use-case" --state all \
+          ORPHANS=$(gh issue list --repo "${{ github.repository }}" --label "use-case" --state all \
             --json number,title,body \
             --jq '.[] | select((.body // "") | test("FEAT ID:\\s*FEAT-\\d+") | not) | "UC #\(.number): \(.title)"')
           if [ -z "$ORPHANS" ]; then
