@@ -1,0 +1,187 @@
+name: Setup TMS Requirements Management (Labels, Milestones, Issues)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/setup-tms-rm.yml'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  bootstrap-rm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create 21 Labels, 3 Milestones, and 10 Sample Issues (Idempotent)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+
+            // 1. Tạo 21 Labels theo Bảng 5.5
+            const labels = [
+              { name: 'feature',        color: '0E8A16', description: 'FEAT — Tính năng sản phẩm' },
+              { name: 'use-case',       color: '1D76DB', description: 'UC — Ca sử dụng' },
+              { name: 'non-functional', color: 'F9D0C4', description: 'SUPL — Yêu cầu phi chức năng' },
+              { name: 'bug',            color: 'D73A4A', description: 'Bug report' },
+              { name: 'change-request', color: 'B60205', description: 'CR — Yêu cầu thay đổi' },
+              { name: 'NEED-01',        color: '0B2E59', description: 'Tự động hóa đăng ký môn' },
+              { name: 'NEED-02',        color: '0B2E59', description: 'Minh bạch thông tin đào tạo' },
+              { name: 'NEED-03',        color: '0B2E59', description: 'Cảnh báo học vụ sớm' },
+              { name: 'P0-Critical',    color: 'B60205', description: 'Must-have, blocker' },
+              { name: 'P1-High',        color: 'D93F0B', description: 'Must-have (không blocker)' },
+              { name: 'P2-Medium',      color: 'FBCA04', description: 'Should-have' },
+              { name: 'P3-Low',         color: '0E8A16', description: 'Could-have / Nice-to-have' },
+              { name: 'needs-analysis', color: '5319E7', description: 'Cần BA phân tích' },
+              { name: 'ready-for-dev',  color: '006B75', description: 'Đã sẵn sàng để dev code' },
+              { name: 'in-progress',    color: 'FBCA04', description: 'Đang được thực hiện' },
+              { name: 'blocked',        color: 'D73A4A', description: 'Bị chặn bởi dependency' },
+              { name: 'FURPS-F',        color: 'BFDADC', description: 'Functionality' },
+              { name: 'FURPS-U',        color: 'BFDADC', description: 'Usability' },
+              { name: 'FURPS-R',        color: 'BFDADC', description: 'Reliability' },
+              { name: 'FURPS-P',        color: 'BFDADC', description: 'Performance' },
+              { name: 'FURPS-S',        color: 'BFDADC', description: 'Supportability' }
+            ];
+
+            const existingLabels = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo });
+            const existingLabelSet = new Set(existingLabels.map(l => l.name.toLowerCase()));
+
+            for (const l of labels) {
+              if (!existingLabelSet.has(l.name.toLowerCase())) {
+                await github.rest.issues.createLabel({ owner, repo, ...l });
+                core.info(`Created label: ${l.name}`);
+              } else {
+                await github.rest.issues.updateLabel({ owner, repo, name: l.name, color: l.color, description: l.description });
+                core.info(`Updated label: ${l.name}`);
+              }
+            }
+
+            // 2. Tạo 3 Milestones theo Bảng 5.6
+            const milestonesData = [
+              { title: 'Phase 1 — MVP',      description: 'Tháng 1-4: NEED-01 + FEAT-01, FEAT-02, FEAT-04. UC cốt lõi: Đăng ký môn, Xếp TKB, Đăng nhập.' },
+              { title: 'Phase 2 — Enhanced', description: 'Tháng 5-8: NEED-02 + FEAT-03. UC mở rộng: Tra cứu CTDT, Xem lịch sử, Dashboard.' },
+              { title: 'Phase 3 — Advanced', description: 'Tháng 9-12: NEED-03 + FEAT-05. UC nâng cao: Cảnh báo học vụ, Báo cáo phân tích, AI suggestions.' }
+            ];
+
+            const existingMs = await github.paginate(github.rest.issues.listMilestones, { owner, repo, state: 'all' });
+            const msMap = {};
+            for (const m of existingMs) msMap[m.title] = m.number;
+
+            for (const m of milestonesData) {
+              if (!msMap[m.title]) {
+                const { data } = await github.rest.issues.createMilestone({ owner, repo, ...m });
+                msMap[m.title] = data.number;
+                core.info(`Created milestone #${data.number}: ${m.title}`);
+              }
+            }
+
+            // 3. Tạo 10 Issues mẫu (2 NEED, 3 FEAT, 3 UC, 2 SUPL) — Idempotent theo title
+            const existingIssues = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'all' });
+            const issueMap = {};
+            for (const iss of existingIssues) {
+              if (!iss.pull_request) issueMap[iss.title] = iss.number;
+            }
+
+            async function ensureIssue(spec) {
+              if (issueMap[spec.title]) {
+                core.info(`Issue already exists (#${issueMap[spec.title]}): ${spec.title}`);
+                return issueMap[spec.title];
+              }
+              const { data } = await github.rest.issues.create({ owner, repo, ...spec });
+              issueMap[spec.title] = data.number;
+              core.info(`Created issue #${data.number}: ${spec.title}`);
+              return data.number;
+            }
+
+            // Tạo 2 NEED trước
+            await ensureIssue({
+              title: '[NEED] NEED-01: Tự động hóa đăng ký môn học',
+              labels: ['feature', 'NEED-01', 'P0-Critical', 'in-progress'],
+              milestone: msMap['Phase 1 — MVP'],
+              body: `## Mô tả NEED\nTự động hóa quy trình đăng ký môn học, giảm thời gian xử lý từ 5 ngày xuống < 1 ngày và giảm tỉ lệ sai sót từ 3% xuống < 0.1%.\n\n## Stakeholder được hưởng lợi\n- Sinh viên (primary)\n- Phòng Đào tạo (secondary)\n\n## Phân loại Kano\nPerformance`
+            });
+
+            await ensureIssue({
+              title: '[NEED] NEED-02: Minh bạch thông tin đào tạo',
+              labels: ['feature', 'NEED-02', 'P1-High', 'needs-analysis'],
+              milestone: msMap['Phase 2 — Enhanced'],
+              body: `## Mô tả NEED\nCung cấp cổng tra cứu chương trình đào tạo, tiến độ tích lũy tín chỉ và điểm số minh bạch, theo thời gian thực cho sinh viên và giảng viên.\n\n## Stakeholder được hưởng lợi\n- Sinh viên\n- Giảng viên / Cố vấn học tập`
+            });
+
+            // Tạo 3 UC trước để lấy issue number gắn vào Task List của FEAT
+            const uc1 = await ensureIssue({
+              title: '[UC] UC-DK-01: Sinh viên đăng ký môn học',
+              labels: ['use-case', 'NEED-01', 'P0-Critical', 'in-progress'],
+              milestone: msMap['Phase 1 — MVP'],
+              body: `## User Story\n**Là một** sinh viên,\n**tôi muốn** chọn môn học từ danh sách môn được mở và đăng ký,\n**để** hoàn thành việc đăng ký môn học cho học kỳ mà không cần đến phòng đào tạo.\n\n## FEAT liên quan\n- FEAT ID: FEAT-01 (Đăng ký môn học trực tuyến)\n\n## Acceptance Criteria\n- [ ] Sinh viên đã đăng nhập có thể xem danh sách môn được mở\n- [ ] Hệ thống tự động kiểm tra điều kiện tiên quyết\n- [ ] Hệ thống kiểm tra sĩ số còn trống và trùng lịch\n- [ ] Sau khi đăng ký thành công, email xác nhận được gửi trong 5 phút\n\n## Main Flow (Happy Path)\n1. Sinh viên chọn "Đăng ký môn học"\n2. Hệ thống hiển thị danh sách môn được mở\n3. Sinh viên chọn môn và nhấn "Đăng ký"\n4. Hệ thống kiểm tra tất cả điều kiện\n5. Hệ thống xác nhận đăng ký thành công và gửi email\n\n## Exception Flows\n1. **Không đủ điều kiện tiên quyết:** Hiển thị thông báo cụ thể\n2. **Trùng lịch:** Đề xuất lớp học phần khác (nếu có)\n3. **Hết chỗ:** Đề xuất đưa vào danh sách chờ`
+            });
+
+            const uc2 = await ensureIssue({
+              title: '[UC] UC-DK-02: Sinh viên hủy đăng ký môn học',
+              labels: ['use-case', 'NEED-01', 'P1-High', 'ready-for-dev'],
+              milestone: msMap['Phase 1 — MVP'],
+              body: `## User Story\n**Là một** sinh viên,\n**tôi muốn** hủy môn học đã đăng ký trong thời gian cho phép,\n**để** điều chỉnh kế hoạch học tập phù hợp.\n\n## FEAT liên quan\n- FEAT ID: FEAT-01 (Đăng ký môn học trực tuyến)\n\n## Acceptance Criteria\n- [ ] Chỉ cho phép hủy trong thời hạn quy định của học kỳ\n- [ ] Sĩ số lớp học phần được cộng trả lại ngay lập tức\n- [ ] Gửi thông báo xác nhận hủy môn qua email`
+            });
+
+            const uc3 = await ensureIssue({
+              title: '[UC] UC-CTDT-01: Tra cứu chương trình đào tạo và tiến độ tín chỉ',
+              labels: ['use-case', 'NEED-02', 'P2-Medium', 'needs-analysis'],
+              milestone: msMap['Phase 2 — Enhanced'],
+              body: `## User Story\n**Là một** sinh viên,\n**tôi muốn** xem toàn bộ khung chương trình đào tạo và số tín chỉ đã tích lũy,\n**để** chủ động lập kế hoạch đăng ký môn cho các kỳ sau.\n\n## FEAT liên quan\n- FEAT ID: FEAT-03 (Tra cứu chương trình đào tạo)\n\n## Acceptance Criteria\n- [ ] Hiển thị danh sách học phần bắt buộc và tự chọn theo từng học kỳ\n- [ ] Đánh dấu rõ môn đã đạt, đang học và chưa học\n- [ ] Tính đúng tổng số tín chỉ tích lũy và GPA`
+            });
+
+            // Tạo 3 FEAT với Task List trỏ đúng #UC
+            await ensureIssue({
+              title: '[FEAT] FEAT-01: Đăng ký môn học trực tuyến',
+              labels: ['feature', 'NEED-01', 'P0-Critical', 'in-progress'],
+              milestone: msMap['Phase 1 — MVP'],
+              body: `## NEED liên quan\n- NEED ID: NEED-01\n- Mô tả NEED: Tự động hóa đăng ký môn học, giảm thời gian từ 5 ngày xuống < 1 ngày\n\n## Mô tả FEAT\nCho phép sinh viên chọn môn từ danh sách môn được mở. Hệ thống tự động kiểm tra điều kiện tiên quyết, sĩ số, và lịch trùng trước khi xác nhận đăng ký.\n\n## Stakeholder được hưởng lợi\n- Sinh viên (primary)\n- Phòng Đào tạo (secondary)\n\n## Các UC liên quan (Task List)\n- [ ] #${uc1} UC-DK-01: Sinh viên đăng ký môn học\n- [ ] #${uc2} UC-DK-02: Sinh viên hủy đăng ký môn học\n\n## Phân loại Kano\nPerformance — càng mượt, càng nhanh, sinh viên càng hài lòng.`
+            });
+
+            await ensureIssue({
+              title: '[FEAT] FEAT-02: Xếp thời khóa biểu tự động',
+              labels: ['feature', 'NEED-01', 'P1-High', 'ready-for-dev'],
+              milestone: msMap['Phase 1 — MVP'],
+              body: `## NEED liên quan\n- NEED ID: NEED-01\n\n## Mô tả FEAT\nTự động sắp xếp lịch học và phòng học không xung đột dựa trên dữ liệu đăng ký môn học.\n\n## Stakeholder được hưởng lợi\n- Phòng Đào tạo\n- Giảng viên\n\n## Phân loại Kano\nPerformance`
+            });
+
+            await ensureIssue({
+              title: '[FEAT] FEAT-03: Tra cứu chương trình đào tạo',
+              labels: ['feature', 'NEED-02', 'P2-Medium', 'needs-analysis'],
+              milestone: msMap['Phase 2 — Enhanced'],
+              body: `## NEED liên quan\n- NEED ID: NEED-02\n\n## Mô tả FEAT\nCho phép sinh viên và giảng viên tra cứu khung CTDT, môn tiên quyết và tiến độ tích lũy tín chỉ.\n\n## Các UC liên quan (Task List)\n- [ ] #${uc3} UC-CTDT-01: Tra cứu chương trình đào tạo và tiến độ tín chỉ\n\n## Phân loại Kano\nBasic`
+            });
+
+            // Tạo 2 SUPL
+            await ensureIssue({
+              title: '[SUPL] SUPL-P-01: Hiệu năng — Phản hồi <= 2s với 5.000 CCU',
+              labels: ['non-functional', 'FURPS-P', 'NEED-01', 'P0-Critical', 'ready-for-dev'],
+              milestone: msMap['Phase 1 — MVP'],
+              body: `## Loại SUPL\nPerformance (FURPS-P)\n\n## FEAT & UC liên quan\n- FEAT-01: Đăng ký môn học trực tuyến\n- FEAT-02: Xếp thời khóa biểu tự động\n- #${uc1} UC-DK-01\n\n## Mô tả\nHệ thống phải phản hồi trong <= 2 giây với tối đa 5.000 người dùng đồng thời trong giờ cao điểm đăng ký môn học.\n\n## Acceptance Criteria\n- [ ] Performance test với JMeter: 5.000 CCU, thời gian phản hồi trung bình <= 2s, p95 <= 3s\n- [ ] Test được thực hiện trước mỗi đợt đăng ký môn học`
+            });
+
+            await ensureIssue({
+              title: '[SUPL] SUPL-R-01: Độ tin cậy — Uptime >= 99.9% trong đợt đăng ký',
+              labels: ['non-functional', 'FURPS-R', 'NEED-01', 'P1-High', 'needs-analysis'],
+              milestone: msMap['Phase 1 — MVP'],
+              body: `## Loại SUPL\nReliability (FURPS-R)\n\n## FEAT & UC liên quan\n- FEAT-01: Đăng ký môn học trực tuyến\n- #${uc1} UC-DK-01\n- #${uc2} UC-DK-02\n\n## Mô tả\nĐảm bảo hệ thống hoạt động ổn định >= 99.9% trong suốt 7 ngày mở cổng đăng ký môn học.`
+            });
+
+      - name: Verify Traceability (No orphan UC)
+        run: |
+          echo "=== Kiểm tra Traceability sau khi khởi tạo ==="
+          ORPHANS=$(gh issue list --label "use-case" --state all \
+            --json number,title,body \
+            --jq '.[] | select((.body // "") | test("FEAT ID:\\s*FEAT-\\d+") | not) | "UC #\(.number): \(.title)"')
+          if [ -z "$ORPHANS" ]; then
+            echo "✅ PASS: Tất cả UC đều đã liên kết FEAT cha hợp lệ!"
+          else
+            echo "❌ GAP phát hiện:"
+            echo "$ORPHANS"
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
