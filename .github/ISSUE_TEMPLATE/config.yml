@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 📋 Xem Kanban Board (Projects)
-    url: https://github.com/Hoa130220006/tms-requirements/projects
+  - name: 📋 Xem Kanban Board (TMS — Requirement Tracker)
+    url: https://github.com/users/Hoa130220006/projects/1
     about: Xem trạng thái các yêu cầu trên Kanban board
   - name: 🔗 Xem Traceability Matrix
     url: https://github.com/Hoa130220006/tms-requirements/blob/main/docs/traceability-matrix.md

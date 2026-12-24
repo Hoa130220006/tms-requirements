@@ -30,7 +30,7 @@
 - Mỗi PR (Pull Request) phải mention ít nhất 1 issue (vd: `Closes #4`).
 
 ### Liên kết nhanh
-- [Kanban Board (Projects)](https://github.com/Hoa130220006/tms-requirements/projects)
+- [Kanban Board (TMS — Requirement Tracker)](https://github.com/users/Hoa130220006/projects/1)
 - [Issue Templates](https://github.com/Hoa130220006/tms-requirements/issues/new/choose)
 - [Traceability Matrix](./docs/traceability-matrix.md)
 - [Bài làm đầy đủ Chương 5 (5.3 → 5.8)](./bai-lam-chuong-5/)

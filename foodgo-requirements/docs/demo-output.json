@@ -1,0 +1,29 @@
+[
+  {
+    "mode": "local-ai-simulation",
+    "title": "[BUG] Lỗi trừ tiền hai lần khi thanh toán ví MoMo lúc mạng chập chờn",
+    "type": "bug",
+    "priority": "P0-Critical",
+    "suggested_assignee": "dev-payment-an",
+    "reason": "Phân loại 'bug' với mức 'P0-Critical'; gợi ý @dev-payment-an dựa trên lịch sử xử lý từ khóa thanh toán, ví, momo.",
+    "issue_id": "ISSUE-101"
+  },
+  {
+    "mode": "local-ai-simulation",
+    "title": "[UC] UC-TRACK-01: Khách hàng theo dõi vị trí tài xế trên bản đồ GPS thời gian thực",
+    "type": "use-case",
+    "priority": "P1-High",
+    "suggested_assignee": "dev-tracking-binh",
+    "reason": "Phân loại 'use-case' với mức 'P1-High'; gợi ý @dev-tracking-binh dựa trên lịch sử xử lý từ khóa giao hàng, tài xế, gps, bản đồ.",
+    "issue_id": "ISSUE-102"
+  },
+  {
+    "mode": "local-ai-simulation",
+    "title": "[SUPL] SUPL-P-01: Thời gian phản hồi tìm kiếm quán ăn <= 1.5 giây với 3.000 CCU",
+    "type": "non-functional",
+    "priority": "P1-High",
+    "suggested_assignee": "qa-perf-dung",
+    "reason": "Phân loại 'non-functional' với mức 'P1-High'; gợi ý @qa-perf-dung dựa trên lịch sử xử lý từ khóa hiệu năng, giây, ccu.",
+    "issue_id": "ISSUE-103"
+  }
+]
